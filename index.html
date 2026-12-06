@@ -1,0 +1,79 @@
+!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AR Classroom Explorer</title>
+
+  <!-- A-Frame -->
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+</head>
+
+<body>
+
+<a-scene>
+
+  <!-- Φωτισμός -->
+  <a-light type="ambient" color="#FFFFFF" intensity="1.5"></a-light>
+  <a-light type="directional"
+           position="-2 4 3"
+           intensity="2"></a-light>
+
+  <!-- Κεντρικός πλανήτης -->
+  <a-sphere
+    position="0 1.5 -4"
+    radius="0.8"
+    color="#2878D0"
+    animation="property: rotation;
+               to: 0 360 0;
+               loop: true;
+               dur: 10000">
+  </a-sphere>
+
+  <!-- Δακτύλιος -->
+  <a-torus
+    position="0 1.5 -4"
+    rotation="75 0 0"
+    radius="1.1"
+    radius-tubular="0.025"
+    color="#F5C542">
+  </a-torus>
+
+  <!-- Μικρός πλανήτης -->
+  <a-sphere
+    position="1.8 1.5 -4"
+    radius="0.25"
+    color="#E65B35"
+    animation="property: rotation;
+               to: 0 360 0;
+               loop: true;
+               dur: 5000">
+  </a-sphere>
+
+  <!-- Τίτλος -->
+  <a-text
+    value="AR CLASSROOM EXPLORER"
+    position="-2 3.2 -4"
+    color="#FFFFFF"
+    width="5">
+  </a-text>
+
+  <!-- Έδαφος -->
+  <a-plane
+    position="0 0 -4"
+    rotation="-90 0 0"
+    width="10"
+    height="10"
+    color="#555555">
+  </a-plane>
+
+  <!-- Περιβάλλον -->
+  <a-sky color="#101B35"></a-sky>
+
+  <!-- Κάμερα -->
+  <a-camera position="0 1.6 2"></a-camera>
+
+</a-scene>
+
+</body>
+</html>
