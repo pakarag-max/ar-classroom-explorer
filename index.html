@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Magic Leap 2 - Three.js ARButton Test</title>
+  <title>Magic Leap 2 - WebXR Controller & Hand Interaction</title>
   <style>
     body {
       margin: 0;
@@ -22,16 +22,18 @@
   </style>
 </head>
 <body>
-  <div id="info">Φόρτωση Three.js WebXR...</div>
+  <div id="info">Σημάδεψε το 3D αντικείμενο, κράτα πατημένο το Trigger (ή Pinch) και κίνησε το χέρι για περιστροφή.</div>
 
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
     import { ARButton } from 'https://unpkg.com/three@0.160.0/examples/jsm/webxr/ARButton.js';
 
-    const info = document.getElementById('info');
-
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
+
+    // Φωτισμός ώστε να φαίνονται οι ακμές κατά την περιστροφή
+    const light = new THREE.HemisphereLight(0xffffff, 0x444444, 2.5);
+    scene.add(light);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -39,23 +41,88 @@
     renderer.xr.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // Προσθήκη ενός 3D κύβου 1 μέτρο μπροστά σου
-    const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
-    const material = new THREE.MeshNormalMaterial();
-    const cube = new THREE.Mesh(geometry, material);
-    cube.position.set(0, 0, -1);
-    scene.add(cube);
+    // Το διαδραστικό 3D αντικείμενο (Group ώστε να δέχεται εύκολα και GLB μοντέλα)
+    const targetObject = new THREE.Group();
+    targetObject.position.set(0, 1.3, -1.2); // 1.2m μπροστά, στο ύψος των ματιών
+    scene.add(targetObject);
 
-    // Δημιουργία του επίσημου κουμπιού ARButton
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.25, 0.25, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x00aaff, roughness: 0.3 })
+    );
+    targetObject.add(mesh);
+
+    // Κατάσταση αλληλεπίδρασης
+    const raycaster = new THREE.Raycaster();
+    const tempMatrix = new THREE.Matrix4();
+    let activeController = null;
+    let isDragging = false;
+    const previousControllerPos = new THREE.Vector3();
+
+    // Ρύθμιση Controllers (0 = δεξί/πρώτο χέρι, 1 = αριστερό/δεύτερο χέρι)
+    function setupController(index) {
+      const controller = renderer.xr.getController(index);
+
+      // Οπτική δέσμη λέιζερ (Ray) για στόχευση
+      const lineGeometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -3)
+      ]);
+      const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
+      const rayLine = new THREE.Line(lineGeometry, lineMaterial);
+      controller.add(rayLine);
+
+      controller.addEventListener('selectstart', () => {
+        // Υπολογισμός ray από τη θέση και κατεύθυνση του controller/χεριού
+        tempMatrix.identity().extractRotation(controller.matrixWorld);
+        raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+        raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+        const intersects = raycaster.intersectObjects(targetObject.children, true);
+
+        if (intersects.length > 0) {
+          isDragging = true;
+          activeController = controller;
+          previousControllerPos.copy(controller.position);
+          // Οπτική επιβεβαίωση επιλογής (αλλαγή χρώματος σε πορτοκαλί)
+          mesh.material.color.setHex(0xff8800);
+          rayLine.material.color.setHex(0x00ff00);
+        }
+      });
+
+      controller.addEventListener('selectend', () => {
+        if (activeController === controller) {
+          isDragging = false;
+          activeController = null;
+          mesh.material.color.setHex(0x00aaff);
+          rayLine.material.color.setHex(0xffffff);
+        }
+      });
+
+      scene.add(controller);
+      return controller;
+    }
+
+    setupController(0);
+    setupController(1);
+
     const button = ARButton.createButton(renderer, {
       optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
     });
     document.body.appendChild(button);
 
-    info.textContent = 'Πάτησε το κουμπί START AR στο κάτω μέρος της οθόνης.';
-
     renderer.setAnimationLoop(() => {
-      cube.rotation.y += 0.01;
+      // Αν κρατάμε πατημένο το trigger/pinch πάνω στο αντικείμενο, περιστρέφουμε ανάλογα με την κίνηση του χεριού
+      if (isDragging && activeController) {
+        const deltaX = activeController.position.x - previousControllerPos.x;
+        const deltaY = activeController.position.y - previousControllerPos.y;
+
+        targetObject.rotation.y += deltaX * 5.0; // Οριζόντια κίνηση -> περιστροφή γύρω από Y
+        targetObject.rotation.x -= deltaY * 5.0; // Κάθετη κίνηση -> περιστροφή γύρω από X
+
+        previousControllerPos.copy(activeController.position);
+      }
+
       renderer.render(scene, camera);
     });
   </script>
