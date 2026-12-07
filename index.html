@@ -3,10 +3,56 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AR Classroom Explorer</title>
+  <title>AR Classroom Explorer - Orbit & Interaction</title>
 
-  <!-- Σταθερή έκδοση A-Frame με πλήρη υποστήριξη WebXR AR -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <script>
+    // Custom component για αλληλεπίδραση με controller / hand-tracking
+    AFRAME.registerComponent('planet-interact', {
+      schema: {
+        infoText: { type: 'string', default: '' }
+      },
+      init: function () {
+        const el = this.el;
+        const originalScale = el.object3D.scale.clone();
+        const infoPanel = document.querySelector('#info-panel');
+        const infoLabel = document.querySelector('#info-label');
+        const orbitPivot = document.querySelector('#orbit-pivot');
+        let isPaused = false;
+
+        // Hover (όταν η δέσμη σημαδεύει τον πλανήτη)
+        el.addEventListener('mouseenter', () => {
+          el.object3D.scale.set(
+            originalScale.x * 1.15,
+            originalScale.y * 1.15,
+            originalScale.z * 1.15
+          );
+        });
+
+        // Έξοδος δέσμης
+        el.addEventListener('mouseleave', () => {
+          el.object3D.scale.copy(originalScale);
+        });
+
+        // Click (Trigger ή Pinch)
+        el.addEventListener('click', () => {
+          isPaused = !isPaused;
+
+          // Παύση ή συνέχιση της τροχιάς
+          if (isPaused) {
+            orbitPivot.emit('pause-orbit');
+          } else {
+            orbitPivot.emit('resume-orbit');
+          }
+
+          // Εμφάνιση πληροφοριών στον πίνακα
+          infoLabel.setAttribute('value', this.data.infoText);
+          infoPanel.setAttribute('visible', true);
+        });
+      }
+    });
+  </script>
 </head>
 
 <body>
@@ -18,42 +64,73 @@
   <a-light type="ambient" color="#FFFFFF" intensity="1.5"></a-light>
   <a-light type="directional" position="-2 4 3" intensity="2"></a-light>
 
-  <!-- Κεντρικός πλανήτης (στα 2.5m μπροστά για πιο άμεση αίσθηση βάθους) -->
-  <a-sphere
-    position="0 1.4 -2.5"
-    radius="0.45"
-    color="#2878D0"
-    animation="property: rotation; to: 0 360 0; loop: true; dur: 10000; easing: linear">
-  </a-sphere>
+  <!-- Ηλιακό Σύστημα στα 2.5m μπροστά -->
+  <a-entity position="0 1.4 -2.5">
 
-  <!-- Δακτύλιος -->
-  <a-torus
-    position="0 1.4 -2.5"
-    rotation="75 0 0"
-    radius="0.65"
-    radius-tubular="0.018"
-    color="#F5C542">
-  </a-torus>
+    <!-- Κεντρικός Πλανήτης (Clickable) -->
+    <a-sphere
+      class="clickable"
+      radius="0.45"
+      color="#2878D0"
+      planet-interact="infoText: KENTRIKOS PLANITIS (Patise gia pausi/synexisi troxias)"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 12000; easing: linear">
+    </a-sphere>
 
-  <!-- Μικρός πλανήτης -->
-  <a-sphere
-    position="1.0 1.4 -2.5"
-    radius="0.15"
-    color="#E65B35"
-    animation="property: rotation; to: 0 360 0; loop: true; dur: 5000; easing: linear">
-  </a-sphere>
+    <!-- Δακτύλιος -->
+    <a-torus
+      rotation="75 0 0"
+      radius="0.65"
+      radius-tubular="0.018"
+      color="#F5C542">
+    </a-torus>
 
-  <!-- Τίτλος -->
-  <a-text
-    value="AR CLASSROOM EXPLORER"
-    align="center"
-    position="0 2.2 -2.5"
-    color="#FFFFFF"
-    width="3.5">
-  </a-text>
+    <!-- Άξονας Τροχιάς (Pivot) -->
+    <a-entity id="orbit-pivot"
+              animation="property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear; pauseEvents: pause-orbit; resumeEvents: resume-orbit">
 
-  <!-- Κάμερα (στο WebXR το ύψος ρυθμίζεται αυτόματα από το headset) -->
+      <!-- Μικρός Πλανήτης σε απόσταση 1.1m από το κέντρο (Clickable) -->
+      <a-sphere
+        class="clickable"
+        position="1.1 0 0"
+        radius="0.15"
+        color="#E65B35"
+        planet-interact="infoText: DORYFOROS SE TROXIA (Apostasi: 1.1m)"
+        animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear">
+      </a-sphere>
+
+    </a-entity>
+
+    <!-- Τίτλος -->
+    <a-text
+      value="AR CLASSROOM EXPLORER"
+      align="center"
+      position="0 0.9 0"
+      color="#FFFFFF"
+      width="3.2">
+    </a-text>
+
+    <!-- Πίνακας Πληροφοριών (εμφανίζεται στο click) -->
+    <a-entity id="info-panel" position="0 -0.85 0.2" visible="false">
+      <a-plane width="1.8" height="0.35" color="#101B35" opacity="0.85"></a-plane>
+      <a-text id="info-label"
+              value=""
+              align="center"
+              position="0 0 0.01"
+              color="#F5C542"
+              width="2.4">
+      </a-text>
+    </a-entity>
+
+  </a-entity>
+
+  <!-- Κάμερα -->
   <a-camera position="0 1.6 0"></a-camera>
+
+  <!-- Χειριστήρια Magic Leap 2 (Controller Laser + Hand Tracking) -->
+  <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 10"></a-entity>
+  <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 10"></a-entity>
+  <a-entity hand-tracking-controls="hand: right"></a-entity>
+  <a-entity hand-tracking-controls="hand: left"></a-entity>
 
 </a-scene>
 
