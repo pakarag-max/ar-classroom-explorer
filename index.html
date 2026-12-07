@@ -3,9 +3,10 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
-  <title>AR Classroom Explorer</title>
+  <title>AR Classroom Explorer - Test</title>
 
   <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
 </head>
@@ -14,66 +15,26 @@
 
 <a-scene
   xr-mode-ui="XRMode: ar"
-  webxr="requiredFeatures: hit-test,local-floor"
   renderer="alpha: true">
 
-  <!-- Φωτισμός -->
-  <a-light type="ambient"
-           color="#FFFFFF"
-           intensity="1.5">
-  </a-light>
+  <!-- Κόκκινος κύβος -->
+  <a-box
+    position="0 1.2 -1.5"
+    width="0.3"
+    height="0.3"
+    depth="0.3"
+    color="#FF0000"
+    rotation="0 30 0">
+  </a-box>
 
-  <a-light type="directional"
-           position="-2 4 3"
-           intensity="2">
-  </a-light>
-
-  <!-- Κεντρικός πλανήτης -->
+  <!-- Μπλε σφαίρα -->
   <a-sphere
-    position="0 1.2 -2.5"
-    radius="0.35"
-    color="#2878D0"
-    animation="property: rotation;
-               to: 0 360 0;
-               loop: true;
-               dur: 10000">
+    position="0.6 1.2 -1.5"
+    radius="0.18"
+    color="#2878D0">
   </a-sphere>
 
-  <!-- Δακτύλιος -->
-  <a-torus
-    position="0 1.2 -2.5"
-    rotation="75 0 0"
-    radius="0.5"
-    radius-tubular="0.025"
-    color="#F5C542">
-  </a-torus>
-
-  <!-- Μικρός πλανήτης -->
-  <a-sphere
-    position="0.9 1.2 -2.5"
-    radius="0.12"
-    color="#E65B35">
-  </a-sphere>
-
-  <!-- Τίτλος -->
-  <a-text
-    value="AR CLASSROOM EXPLORER"
-    position="-1 2 -2.5"
-    color="#FFFFFF"
-    width="3">
-  </a-text>
-
-  <!-- Εικονικό έδαφος, μόνο στην κανονική προβολή -->
-  <a-plane
-    position="0 0 -2.5"
-    rotation="-90 0 0"
-    width="5"
-    height="5"
-    color="#555555"
-    hide-on-enter-ar>
-  </a-plane>
-
-  <!-- Εικονικός ουρανός, μόνο στην κανονική προβολή -->
+  <!-- Εικονικός ουρανός, κρυμμένος σε AR -->
   <a-sky
     color="#101B35"
     hide-on-enter-ar>
