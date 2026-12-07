@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Magic Leap 2 - WebXR Diagnostic</title>
+  <title>Magic Leap 2 - WebXR Test (Official Pattern)</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -29,69 +29,83 @@
 <body>
 
   <h1>Magic Leap 2</h1>
-  <h2>Διαγνωστικό WebXR (v3)</h2>
+  <h2>Έλεγχος WebXR (Official Pattern)</h2>
 
-  <button id="testButton">Έλεγχος AR (v3)</button>
+  <button id="testButton">Enter AR</button>
 
-  <p id="status">Πάτησε το κουμπί για έλεγχο.</p>
+  <p id="status">Πάτησε Enter AR για εκκίνηση.</p>
 
   <script>
     const status = document.getElementById("status");
     const button = document.getElementById("testButton");
+
+    let xrSession = null;
+    let gl = null;
 
     function log(msg) {
       status.textContent += "\n" + msg;
     }
 
     button.addEventListener("click", async () => {
-      status.textContent = "Έναρξη διαγνωστικού v3...";
-
-      if (!navigator.xr) {
-        log("ΑΠΟΤΥΧΙΑ: navigator.xr μη διαθέσιμο.");
+      if (xrSession) {
+        xrSession.end();
         return;
       }
 
-      const configs = [
-        { name: "local-floor (required)", opts: { requiredFeatures: ["local-floor"] } },
-        { name: "local (required)", opts: { requiredFeatures: ["local"] } },
-        { name: "local-floor (optional)", opts: { optionalFeatures: ["local-floor"] } },
-        { name: "viewer (default)", opts: {} }
-      ];
-
-      let session = null;
-
-      for (const cfg of configs) {
-        try {
-          log("Δοκιμή: " + cfg.name + "...");
-          session = await navigator.xr.requestSession("immersive-ar", cfg.opts);
-          log("ΕΠΙΤΥΧΙΑ με: " + cfg.name);
-          break;
-        } catch (e) {
-          log("Απέτυχε (" + cfg.name + "): " + e.name);
-        }
-      }
-
-      if (!session) {
-        log("ΤΕΛΟΣ: Καμία ρύθμιση δεν έγινε δεκτή από τον browser.");
-        return;
-      }
+      status.textContent = "1. Προετοιμασία WebGL context...";
 
       try {
+        if (!navigator.xr) {
+          log("ΑΠΟΤΥΧΙΑ: navigator.xr μη διαθέσιμο.");
+          return;
+        }
+
+        // Ακριβώς όπως στο επίσημο δείγμα: αρχικοποίηση WebGL πριν το requestSession
         const canvas = document.createElement("canvas");
-        const gl = canvas.getContext("webgl2", { xrCompatible: true }) ||
-                   canvas.getContext("webgl", { xrCompatible: true });
+        gl = canvas.getContext("webgl", { xrCompatible: true });
 
-        await session.updateRenderState({
-          baseLayer: new XRWebGLLayer(session, gl)
+        if (!gl) {
+          log("ΑΠΟΤΥΧΙΑ: Δεν δημιουργήθηκε WebGL context.");
+          return;
+        }
+
+        await gl.makeXRCompatible();
+        log("2. Το WebGL έγινε XR Compatible. Ζητείται session...");
+
+        // Ακριβώς οι παράμετροι του επίσημου immersive-ar-session.html
+        xrSession = await navigator.xr.requestSession("immersive-ar", {
+          requiredFeatures: ["local-floor"],
+          optionalFeatures: ["bounded-floor", "hand-tracking", "layers"]
         });
 
-        session.requestAnimationFrame(function onFrame(time, frame) {
-          session.requestAnimationFrame(onFrame);
+        log("3. ΕΠΙΤΥΧΙΑ! Η AR συνεδρία άνοιξε.");
+
+        xrSession.addEventListener("end", () => {
+          xrSession = null;
+          log("Η AR συνεδρία τερματίστηκε κανονικά.");
         });
 
-        log("Το WebGL layer και το render loop ξεκίνησαν!");
-      } catch (renderErr) {
-        log("Σφάλμα στο WebGL layer: " + renderErr.name + " — " + renderErr.message);
+        xrSession.updateRenderState({
+          baseLayer: new XRWebGLLayer(xrSession, gl)
+        });
+
+        const xrRefSpace = await xrSession.requestReferenceSpace("local-floor");
+
+        function onXRFrame(time, frame) {
+          const session = frame.session;
+          session.requestAnimationFrame(onXRFrame);
+
+          const glLayer = session.renderState.baseLayer;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, glLayer.framebuffer);
+          // Διαφανές background για pass-through AR
+          gl.clearColor(0.0, 0.0, 0.0, 0.0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        }
+
+        xrSession.requestAnimationFrame(onXRFrame);
+
+      } catch (err) {
+        log("ΣΦΑΛΜΑ: " + err.name + " — " + err.message);
       }
     });
   </script>
