@@ -3,46 +3,82 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1.0">
-
-  <title>AR Classroom Explorer - Test</title>
-
-  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magic Leap 2 - WebXR Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #17243b;
+      color: white;
+      text-align: center;
+      padding: 30px;
+    }
+    button {
+      font-size: 20px;
+      padding: 16px 24px;
+      margin: 20px;
+      cursor: pointer;
+    }
+    #status {
+      font-size: 18px;
+      margin-top: 25px;
+      overflow-wrap: anywhere;
+    }
+  </style>
 </head>
-
 <body>
 
-<a-scene
-  xr-mode-ui="XRMode: ar"
-  renderer="alpha: true">
+  <h1>Magic Leap 2</h1>
+  <h2>Ανεξάρτητος έλεγχος WebXR</h2>
 
-  <!-- Κόκκινος κύβος -->
-  <a-box
-    position="0 1.2 -1.5"
-    width="0.3"
-    height="0.3"
-    depth="0.3"
-    color="#FF0000"
-    rotation="0 30 0">
-  </a-box>
+  <button id="testButton">Έλεγχος AR</button>
 
-  <!-- Μπλε σφαίρα -->
-  <a-sphere
-    position="0.6 1.2 -1.5"
-    radius="0.18"
-    color="#2878D0">
-  </a-sphere>
+  <p id="status">Πάτησε το κουμπί για να ξεκινήσει ο έλεγχος.</p>
 
-  <!-- Εικονικός ουρανός, κρυμμένος σε AR -->
-  <a-sky
-    color="#101B35"
-    hide-on-enter-ar>
-  </a-sky>
+  <script>
+    const status = document.getElementById("status");
+    const button = document.getElementById("testButton");
 
-  <a-camera></a-camera>
+    button.addEventListener("click", async () => {
+      try {
+        status.textContent = "1. Έλεγχος WebXR API...";
 
-</a-scene>
+        if (!navigator.xr) {
+          status.textContent = "ΑΠΟΤΥΧΙΑ: navigator.xr δεν είναι διαθέσιμο.";
+          return;
+        }
+
+        status.textContent = "2. Έλεγχος υποστήριξης immersive-ar...";
+
+        const supported =
+          await navigator.xr.isSessionSupported("immersive-ar");
+
+        if (!supported) {
+          status.textContent =
+            "ΑΠΟΤΥΧΙΑ: Ο browser δεν δηλώνει υποστήριξη immersive-ar.";
+          return;
+        }
+
+        status.textContent =
+          "3. Υποστηρίζεται το AR. Ζητείται έναρξη συνεδρίας...";
+
+        const session =
+          await navigator.xr.requestSession("immersive-ar");
+
+        status.textContent =
+          "ΕΠΙΤΥΧΙΑ: Η AR συνεδρία ξεκίνησε!";
+
+        session.addEventListener("end", () => {
+          status.textContent =
+            "Η AR συνεδρία τερματίστηκε κανονικά.";
+        });
+
+      } catch (error) {
+        status.textContent =
+          "ΣΦΑΛΜΑ: " + error.name + " — " + error.message;
+      }
+    });
+  </script>
 
 </body>
 </html>
