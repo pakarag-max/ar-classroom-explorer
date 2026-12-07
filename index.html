@@ -3,100 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Magic Leap 2 - WebXR Fix</title>
+  <title>Magic Leap 2 - Three.js ARButton Test</title>
   <style>
     body {
-      font-family: Arial, sans-serif;
+      margin: 0;
       background: #17243b;
       color: white;
+      font-family: Arial, sans-serif;
       text-align: center;
-      padding: 30px;
     }
-    button {
-      font-size: 20px;
-      padding: 16px 24px;
-      margin: 20px;
-      cursor: pointer;
-    }
-    #status {
+    #info {
+      position: absolute;
+      top: 20px;
+      width: 100%;
+      z-index: 10;
       font-size: 18px;
-      margin-top: 25px;
-      white-space: pre-line;
-      overflow-wrap: anywhere;
     }
   </style>
 </head>
 <body>
+  <div id="info">Φόρτωση Three.js WebXR...</div>
 
-  <h1>Magic Leap 2</h1>
-  <h2>Έλεγχος WebXR (Direct User Activation)</h2>
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+    import { ARButton } from 'https://unpkg.com/three@0.160.0/examples/jsm/webxr/ARButton.js';
 
-  <button id="testButton">Enter AR</button>
+    const info = document.getElementById('info');
 
-  <p id="status">Πάτησε Enter AR για εκκίνηση.</p>
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
 
-  <script>
-    const status = document.getElementById("status");
-    const button = document.getElementById("testButton");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.xr.enabled = true;
+    document.body.appendChild(renderer.domElement);
 
-    let xrSession = null;
-    let gl = null;
+    // Προσθήκη ενός 3D κύβου 1 μέτρο μπροστά σου
+    const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+    const material = new THREE.MeshNormalMaterial();
+    const cube = new THREE.Mesh(geometry, material);
+    cube.position.set(0, 0, -1);
+    scene.add(cube);
 
-    function log(msg) {
-      status.textContent += "\n" + msg;
-    }
-
-    // 1. Ο WebGL context φτιάχνεται εκ των προτέρων στο φόρτωμα της σελίδας
-    const canvas = document.createElement("canvas");
-    gl = canvas.getContext("webgl", { xrCompatible: true });
-
-    button.addEventListener("click", () => {
-      if (xrSession) {
-        xrSession.end();
-        return;
-      }
-
-      status.textContent = "1. Ζητείται session απευθείας στο κλικ...";
-
-      // 2. ΚΑΜΙΑ εντολή await πριν το requestSession ώστε να μην χαθεί το user gesture
-      navigator.xr.requestSession("immersive-ar")
-        .then(onSessionStarted)
-        .catch((err) => {
-          log("ΣΦΑΛΜΑ: " + err.name + " — " + err.message);
-        });
+    // Δημιουργία του επίσημου κουμπιού ARButton
+    const button = ARButton.createButton(renderer, {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers']
     });
+    document.body.appendChild(button);
 
-    async function onSessionStarted(session) {
-      xrSession = session;
-      log("2. ΕΠΙΤΥΧΙΑ! Η AR συνεδρία άνοιξε.");
+    info.textContent = 'Πάτησε το κουμπί START AR στο κάτω μέρος της οθόνης.';
 
-      session.addEventListener("end", () => {
-        xrSession = null;
-        log("Η AR συνεδρία τερματίστηκε κανονικά.");
-      });
-
-      await gl.makeXRCompatible();
-
-      session.updateRenderState({
-        baseLayer: new XRWebGLLayer(session, gl)
-      });
-
-      // Το επίσημο δείγμα χρησιμοποιεί 'local' reference space
-      const xrRefSpace = await session.requestReferenceSpace("local");
-
-      function onXRFrame(time, frame) {
-        const s = frame.session;
-        s.requestAnimationFrame(onXRFrame);
-
-        const glLayer = s.renderState.baseLayer;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, glLayer.framebuffer);
-        gl.clearColor(0.0, 0.0, 0.0, 0.0);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      }
-
-      session.requestAnimationFrame(onXRFrame);
-    }
+    renderer.setAnimationLoop(() => {
+      cube.rotation.y += 0.01;
+      renderer.render(scene, camera);
+    });
   </script>
-
 </body>
 </html>
