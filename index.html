@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Magic Leap 2 - WebXR Test (Official Pattern)</title>
+  <title>Magic Leap 2 - WebXR Fix</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -29,7 +29,7 @@
 <body>
 
   <h1>Magic Leap 2</h1>
-  <h2>Έλεγχος WebXR (Official Pattern)</h2>
+  <h2>Έλεγχος WebXR (Direct User Activation)</h2>
 
   <button id="testButton">Enter AR</button>
 
@@ -46,68 +46,56 @@
       status.textContent += "\n" + msg;
     }
 
-    button.addEventListener("click", async () => {
+    // 1. Ο WebGL context φτιάχνεται εκ των προτέρων στο φόρτωμα της σελίδας
+    const canvas = document.createElement("canvas");
+    gl = canvas.getContext("webgl", { xrCompatible: true });
+
+    button.addEventListener("click", () => {
       if (xrSession) {
         xrSession.end();
         return;
       }
 
-      status.textContent = "1. Προετοιμασία WebGL context...";
+      status.textContent = "1. Ζητείται session απευθείας στο κλικ...";
 
-      try {
-        if (!navigator.xr) {
-          log("ΑΠΟΤΥΧΙΑ: navigator.xr μη διαθέσιμο.");
-          return;
-        }
-
-        // Ακριβώς όπως στο επίσημο δείγμα: αρχικοποίηση WebGL πριν το requestSession
-        const canvas = document.createElement("canvas");
-        gl = canvas.getContext("webgl", { xrCompatible: true });
-
-        if (!gl) {
-          log("ΑΠΟΤΥΧΙΑ: Δεν δημιουργήθηκε WebGL context.");
-          return;
-        }
-
-        await gl.makeXRCompatible();
-        log("2. Το WebGL έγινε XR Compatible. Ζητείται session...");
-
-        // Ακριβώς οι παράμετροι του επίσημου immersive-ar-session.html
-        xrSession = await navigator.xr.requestSession("immersive-ar", {
-          requiredFeatures: ["local-floor"],
-          optionalFeatures: ["bounded-floor", "hand-tracking", "layers"]
+      // 2. ΚΑΜΙΑ εντολή await πριν το requestSession ώστε να μην χαθεί το user gesture
+      navigator.xr.requestSession("immersive-ar")
+        .then(onSessionStarted)
+        .catch((err) => {
+          log("ΣΦΑΛΜΑ: " + err.name + " — " + err.message);
         });
-
-        log("3. ΕΠΙΤΥΧΙΑ! Η AR συνεδρία άνοιξε.");
-
-        xrSession.addEventListener("end", () => {
-          xrSession = null;
-          log("Η AR συνεδρία τερματίστηκε κανονικά.");
-        });
-
-        xrSession.updateRenderState({
-          baseLayer: new XRWebGLLayer(xrSession, gl)
-        });
-
-        const xrRefSpace = await xrSession.requestReferenceSpace("local-floor");
-
-        function onXRFrame(time, frame) {
-          const session = frame.session;
-          session.requestAnimationFrame(onXRFrame);
-
-          const glLayer = session.renderState.baseLayer;
-          gl.bindFramebuffer(gl.FRAMEBUFFER, glLayer.framebuffer);
-          // Διαφανές background για pass-through AR
-          gl.clearColor(0.0, 0.0, 0.0, 0.0);
-          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        }
-
-        xrSession.requestAnimationFrame(onXRFrame);
-
-      } catch (err) {
-        log("ΣΦΑΛΜΑ: " + err.name + " — " + err.message);
-      }
     });
+
+    async function onSessionStarted(session) {
+      xrSession = session;
+      log("2. ΕΠΙΤΥΧΙΑ! Η AR συνεδρία άνοιξε.");
+
+      session.addEventListener("end", () => {
+        xrSession = null;
+        log("Η AR συνεδρία τερματίστηκε κανονικά.");
+      });
+
+      await gl.makeXRCompatible();
+
+      session.updateRenderState({
+        baseLayer: new XRWebGLLayer(session, gl)
+      });
+
+      // Το επίσημο δείγμα χρησιμοποιεί 'local' reference space
+      const xrRefSpace = await session.requestReferenceSpace("local");
+
+      function onXRFrame(time, frame) {
+        const s = frame.session;
+        s.requestAnimationFrame(onXRFrame);
+
+        const glLayer = s.renderState.baseLayer;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, glLayer.framebuffer);
+        gl.clearColor(0.0, 0.0, 0.0, 0.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      }
+
+      session.requestAnimationFrame(onXRFrame);
+    }
   </script>
 
 </body>
