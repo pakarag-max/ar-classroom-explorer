@@ -1,4 +1,40 @@
-<canvas id="xr-canvas" style="display: none;"></canvas>
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magic Leap 2 - WebXR Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #17243b;
+      color: white;
+      text-align: center;
+      padding: 30px;
+    }
+    button {
+      font-size: 20px;
+      padding: 16px 24px;
+      margin: 20px;
+      cursor: pointer;
+    }
+    #status {
+      font-size: 18px;
+      margin-top: 25px;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Magic Leap 2</h1>
+  <h2>Ανεξάρτητος έλεγχος WebXR</h2>
+
+  <button id="testButton">Έλεγχος AR</button>
+
+  <p id="status">Πάτησε το κουμπί για να ξεκινήσει ο έλεγχος.</p>
+
+  <canvas id="xr-canvas" style="display: none;"></canvas>
 
   <script>
     const status = document.getElementById("status");
@@ -25,12 +61,10 @@
 
         status.textContent = "3. Υποστηρίζεται το AR. Ζητείται έναρξη συνεδρίας με local-floor...";
 
-        // Απαραίτητο για το Magic Leap 2: requiredFeatures: ['local-floor']
         const session = await navigator.xr.requestSession("immersive-ar", {
           requiredFeatures: ["local-floor"]
         });
 
-        // Σύνδεση WebGL context ώστε να παραμείνει ενεργό το XR layer
         const gl = canvas.getContext("webgl", { xrCompatible: true });
         await session.updateRenderState({
           baseLayer: new XRWebGLLayer(session, gl)
@@ -47,3 +81,6 @@
       }
     });
   </script>
+
+</body>
+</html>
