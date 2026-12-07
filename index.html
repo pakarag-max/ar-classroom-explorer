@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Magic Leap 2 - WebXR Test</title>
+  <title>Magic Leap 2 - WebXR Diagnostic</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -21,6 +21,7 @@
     #status {
       font-size: 18px;
       margin-top: 25px;
+      white-space: pre-line;
       overflow-wrap: anywhere;
     }
   </style>
@@ -28,56 +29,69 @@
 <body>
 
   <h1>Magic Leap 2</h1>
-  <h2>Ανεξάρτητος έλεγχος WebXR</h2>
+  <h2>Διαγνωστικό WebXR (v3)</h2>
 
-  <button id="testButton">Έλεγχος AR</button>
+  <button id="testButton">Έλεγχος AR (v3)</button>
 
-  <p id="status">Πάτησε το κουμπί για να ξεκινήσει ο έλεγχος.</p>
-
-  <canvas id="xr-canvas" style="display: none;"></canvas>
+  <p id="status">Πάτησε το κουμπί για έλεγχο.</p>
 
   <script>
     const status = document.getElementById("status");
     const button = document.getElementById("testButton");
-    const canvas = document.getElementById("xr-canvas");
+
+    function log(msg) {
+      status.textContent += "\n" + msg;
+    }
 
     button.addEventListener("click", async () => {
+      status.textContent = "Έναρξη διαγνωστικού v3...";
+
+      if (!navigator.xr) {
+        log("ΑΠΟΤΥΧΙΑ: navigator.xr μη διαθέσιμο.");
+        return;
+      }
+
+      const configs = [
+        { name: "local-floor (required)", opts: { requiredFeatures: ["local-floor"] } },
+        { name: "local (required)", opts: { requiredFeatures: ["local"] } },
+        { name: "local-floor (optional)", opts: { optionalFeatures: ["local-floor"] } },
+        { name: "viewer (default)", opts: {} }
+      ];
+
+      let session = null;
+
+      for (const cfg of configs) {
+        try {
+          log("Δοκιμή: " + cfg.name + "...");
+          session = await navigator.xr.requestSession("immersive-ar", cfg.opts);
+          log("ΕΠΙΤΥΧΙΑ με: " + cfg.name);
+          break;
+        } catch (e) {
+          log("Απέτυχε (" + cfg.name + "): " + e.name);
+        }
+      }
+
+      if (!session) {
+        log("ΤΕΛΟΣ: Καμία ρύθμιση δεν έγινε δεκτή από τον browser.");
+        return;
+      }
+
       try {
-        status.textContent = "1. Έλεγχος WebXR API...";
+        const canvas = document.createElement("canvas");
+        const gl = canvas.getContext("webgl2", { xrCompatible: true }) ||
+                   canvas.getContext("webgl", { xrCompatible: true });
 
-        if (!navigator.xr) {
-          status.textContent = "ΑΠΟΤΥΧΙΑ: navigator.xr δεν είναι διαθέσιμο.";
-          return;
-        }
-
-        status.textContent = "2. Έλεγχος υποστήριξης immersive-ar...";
-
-        const supported = await navigator.xr.isSessionSupported("immersive-ar");
-
-        if (!supported) {
-          status.textContent = "ΑΠΟΤΥΧΙΑ: Ο browser δεν δηλώνει υποστήριξη immersive-ar.";
-          return;
-        }
-
-        status.textContent = "3. Υποστηρίζεται το AR. Ζητείται έναρξη συνεδρίας με local-floor...";
-
-        const session = await navigator.xr.requestSession("immersive-ar", {
-          requiredFeatures: ["local-floor"]
-        });
-
-        const gl = canvas.getContext("webgl", { xrCompatible: true });
         await session.updateRenderState({
           baseLayer: new XRWebGLLayer(session, gl)
         });
 
-        status.textContent = "ΕΠΙΤΥΧΙΑ: Η AR συνεδρία ξεκίνησε κανονικά!";
-
-        session.addEventListener("end", () => {
-          status.textContent = "Η AR συνεδρία τερματίστηκε κανονικά.";
+        session.requestAnimationFrame(function onFrame(time, frame) {
+          session.requestAnimationFrame(onFrame);
         });
 
-      } catch (error) {
-        status.textContent = "ΣΦΑΛΜΑ: " + error.name + " — " + error.message;
+        log("Το WebGL layer και το render loop ξεκίνησαν!");
+      } catch (renderErr) {
+        log("Σφάλμα στο WebGL layer: " + renderErr.name + " — " + renderErr.message);
       }
     });
   </script>
